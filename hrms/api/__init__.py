@@ -5,7 +5,7 @@ from frappe import _
 from frappe.model import get_permitted_fields
 from frappe.model.workflow import get_workflow_name
 from frappe.query_builder import Order
-from frappe.utils import add_days, date_diff, getdate, now_datetime, strip_html
+from frappe.utils import add_days, cint, date_diff, getdate, now_datetime, strip_html
 
 from erpnext.setup.doctype.employee.employee import get_holiday_list_for_employee
 
@@ -741,7 +741,7 @@ def get_attachments(dt: str, dn: str):
 
 
 @frappe.whitelist()
-def upload_base64_file(content, filename, dt=None, dn=None, fieldname=None):
+def upload_base64_file(content, filename, dt=None, dn=None, fieldname=None, is_private=1):
 	import base64
 	import io
 	from mimetypes import guess_type
@@ -775,7 +775,7 @@ def upload_base64_file(content, filename, dt=None, dn=None, fieldname=None):
 			"folder": "Home",
 			"file_name": filename,
 			"content": file_content,
-			"is_private": 1,
+			"is_private": cint(is_private),
 		}
 	).insert()
 
