@@ -12,7 +12,7 @@ export class FileAttachment {
 		this.fileName = fileObj.name
 	}
 
-	async upload(documentType, documentName, fieldName) {
+	async upload(documentType, documentName, fieldName, isPrivate = true) {
 		return new Promise(async (resolve, reject) => {
 			const reader = getFileReader()
 			const uploader = createResource({
@@ -42,6 +42,7 @@ export class FileAttachment {
 					dn: documentName,
 					filename: this.fileName,
 					fieldname: fieldName,
+					is_private: isPrivate ? 1 : 0,
 				})
 			}
 			reader.readAsDataURL(this.fileObj)

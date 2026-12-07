@@ -73,16 +73,33 @@
 										<span class="text-sm font-semibold text-gray-900">
 											{{ getEmployeeInfoByUserID(post.user)?.employee_name || post.user }}
 										</span>
-										<span class="text-xs text-gray-500">{{ dayjs(post.post_datetime).fromNow() }}</span>
+										<span class="text-xs text-gray-500">
+											{{ dayjs(post.post_datetime).fromNow() }}
+											<span
+												v-if="!post.publish"
+												class="ml-1 rounded-full bg-yellow-100 text-yellow-700 font-medium px-2 py-0.5"
+											>
+												{{ __("Draft") }}
+											</span>
+										</span>
 									</div>
 								</div>
+								<div v-if="post.user === session.user" class="flex flex-row items-center">
+								<Button
+									v-if="!post.publish"
+									variant="subtle"
+									class="mr-1"
+									@click="publishDraft(post)"
+								>
+									{{ __("Publish") }}
+								</Button>
 								<button
-									v-if="post.user === session.user"
 									class="flex items-center justify-center h-8 w-8 rounded-full text-gray-500 hover:bg-red-50 hover:text-red-600 transition"
 									@click="confirmDeletePost(post.name)"
 								>
 									<FeatherIcon name="trash-2" class="h-4 w-4" />
 								</button>
+								</div>
 							</div>
 
 							<div class="text-sm text-gray-800" v-html="post.post_content"></div>
@@ -348,6 +365,18 @@ function removePost(name) {
 			showError(error, __("Failed to delete update"))
 		},
 	}).submit({ post_id: name })
+}
+
+function publishDraft(post) {
+	createResource({
+		url: "hrms.api.updates.publish_post",
+		onSuccess() {
+			post.publish = 1
+		},
+		onError(error) {
+			showError(error, __("Failed to publish update"))
+		},
+	}).submit({ post_id: post.name })
 }
 
 function toggleLike(post) {

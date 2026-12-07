@@ -28,6 +28,7 @@
 									<input
 										type="file"
 										accept="video/*"
+										multiple
 										class="hidden"
 										@change="(e) => onFileSelected(e, 'Video')"
 									/>
@@ -37,6 +38,7 @@
 									<input
 										type="file"
 										accept="image/*"
+										multiple
 										class="hidden"
 										@change="(e) => onFileSelected(e, 'Image')"
 									/>
@@ -45,6 +47,7 @@
 									<FeatherIcon name="paperclip" class="h-6 w-6 text-gray-500" />
 									<input
 										type="file"
+										multiple
 										class="hidden"
 										@change="(e) => onFileSelected(e, 'Document')"
 									/>
@@ -167,19 +170,24 @@ async function ensureDraft() {
 }
 
 async function onFileSelected(e, type) {
-	const file = e.target.files[0]
+	const files = Array.from(e.target.files || [])
 	e.target.value = ""
-	if (!file) return
+	if (!files.length) return
 
 	uploading.value = true
 	try {
 		const draftName = await ensureDraft()
-		const fileAttachment = new FileAttachment(file)
-		const fileDoc = await fileAttachment.upload("ESS Post", draftName, "")
-		attachments.value.push({
-			post_attach: fileDoc.file_url,
-			type_of_attchment: type,
-		})
+		for (const file of files) {
+			try {
+				const fileDoc = await new FileAttachment(file).upload("ESS Post", draftName, "", false)
+				attachments.value.push({
+					post_attach: fileDoc.file_url,
+					type_of_attchment: type,
+				})
+			} catch (error) {
+				showError(error, __("Failed to upload {0}", [file.name]))
+			}
+		}
 	} catch (error) {
 		showError(error, __("Failed to upload attachment"))
 	} finally {
