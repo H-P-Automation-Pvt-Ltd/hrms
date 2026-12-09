@@ -115,7 +115,8 @@
 									)"
 									:key="attachment.name"
 									:src="attachment.post_attach"
-									class="h-40 w-full object-cover rounded"
+									class="h-40 w-full object-cover rounded cursor-pointer"
+									@click="openImage(attachment.post_attach)"
 								/>
 								<video
 									v-for="attachment in post.ess_post_attachment.filter(
@@ -274,12 +275,33 @@
 					</div>
 				</template>
 			</Dialog>
+
+			<!-- Image popup: tap outside or the close button to dismiss -->
+			<ion-modal
+				class="image-popup"
+				:is-open="showImageModal"
+				@didDismiss="showImageModal = false"
+			>
+				<div class="relative flex items-center justify-center bg-black">
+					<button
+						class="absolute top-2 right-2 z-10 flex items-center justify-center h-8 w-8 rounded-full bg-black/60"
+						@click="showImageModal = false"
+					>
+						<FeatherIcon name="x" class="h-5 w-5 text-white" />
+					</button>
+					<img
+						:src="selectedImage.file_url"
+						:alt="selectedImage.file_name"
+						class="max-h-[80vh] w-full object-contain touch-pinch-zoom"
+					/>
+				</div>
+			</ion-modal>
 		</ion-content>
 	</ion-page>
 </template>
 
 <script setup>
-import { IonContent, IonPage } from "@ionic/vue"
+import { IonContent, IonModal, IonPage } from "@ionic/vue"
 import { useRouter } from "vue-router"
 import { createResource, Dialog, FeatherIcon, toast } from "frappe-ui"
 import { inject, onMounted, reactive, ref } from "vue"
@@ -306,6 +328,13 @@ const comments = reactive({})
 const newComment = reactive({})
 const showDeleteDialog = ref(false)
 const deleteTarget = ref(null)
+const showImageModal = ref(false)
+const selectedImage = ref({})
+
+function openImage(url) {
+	selectedImage.value = { file_url: url, file_name: attachmentName(url) }
+	showImageModal.value = true
+}
 
 function showError(error, fallback) {
 	toast({
@@ -452,3 +481,13 @@ onMounted(() => {
 	})
 })
 </script>
+
+<style scoped>
+ion-modal.image-popup {
+	--width: 92%;
+	--height: auto;
+	--border-radius: 12px;
+	--background: transparent;
+	--box-shadow: none;
+}
+</style>
