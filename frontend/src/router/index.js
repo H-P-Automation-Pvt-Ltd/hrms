@@ -88,6 +88,11 @@ const routes = [
 		component: () => import("@/views/updates/CreatePoll.vue"),
 	},
 	{
+		path: "/company-policies",
+		name: "CompanyPolicies",
+		component: () => import("@/views/CompanyPolicies.vue"),
+	},
+	{
 		path: "/settings",
 		name: "Settings",
 		component: () => import("@/views/AppSettings.vue"),
