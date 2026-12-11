@@ -34,6 +34,7 @@ def create_or_update_post(**data) -> dict:
 			notify_members_of_new_post,
 			post_name=post_doc.name,
 			from_user=frappe.session.user,
+			enqueue_after_commit=True,
 		)
 
 	return {"name": post_doc.name}
@@ -60,6 +61,38 @@ def notify_members_of_new_post(post_name: str, from_user: str) -> None:
 		notification.reference_document_type = DOCTYPE
 		notification.reference_document_name = post_name
 		notification.insert(ignore_permissions=True)
+
+	share_on_raven(post_name, from_user, message)
+
+
+def share_on_raven(post_name: str, from_user: str, message: str) -> None:
+	"""Announce the post in Raven's #general channel (no-op if Raven isn't installed/configured)."""
+	if "raven" not in frappe.get_installed_apps():
+		return
+
+	try:
+		channel = frappe.db.get_value("Raven Channel", {"name": "general"}) or frappe.db.get_value(
+			"Raven Channel", {"channel_name": "general", "is_direct_message": 0}
+		)
+		if not channel:
+			return
+
+		link = f"{frappe.utils.get_url()}/hrms/updates"
+		# The message text already names the author, so fall back to Administrator
+		# for authors who aren't members of the channel (e.g. no Raven user yet).
+		from raven.utils import is_channel_member
+
+		frappe.set_user(from_user if is_channel_member(channel, from_user) else "Administrator")
+		frappe.get_doc(
+			{
+				"doctype": "Raven Message",
+				"channel_id": channel,
+				"message_type": "Text",
+				"text": f"<p>{message}. <a href='{link}'>View in HRMS</a></p>",
+			}
+		).insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(f"Error sharing post {post_name} on Raven")
 
 
 def _get_post(post_name: str) -> dict:
@@ -95,11 +128,19 @@ def _get_post(post_name: str) -> dict:
 
 @frappe.whitelist()
 def get_feed(my_post: bool = False, start: int = 0, page_length: int = 10) -> list[dict]:
-	filters = {"user": frappe.session.user} if my_post else {"publish": 1}
+	# Everyone sees published posts; authors additionally see their own drafts
+	# (shown with a "Draft" badge) so they can preview and publish them.
+	if my_post:
+		filters = {"user": frappe.session.user}
+		or_filters = None
+	else:
+		filters = {}
+		or_filters = [["publish", "=", 1], ["user", "=", frappe.session.user]]
 
 	posts = frappe.get_all(
 		DOCTYPE,
 		filters=filters,
+		or_filters=or_filters,
 		fields=["name"],
 		start=start,
 		page_length=page_length,
@@ -110,7 +151,15 @@ def get_feed(my_post: bool = False, start: int = 0, page_length: int = 10) -> li
 
 @frappe.whitelist()
 def get_post(post_name: str) -> dict:
-	return _get_post(post_name)
+	post = _get_post(post_name)
+	if not post.get("publish") and post.get("user") != frappe.session.user:
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	return post
+
+
+@frappe.whitelist()
+def publish_post(post_id: str) -> dict:
+	return create_or_update_post(name=post_id, publish=1)
 
 
 @frappe.whitelist()

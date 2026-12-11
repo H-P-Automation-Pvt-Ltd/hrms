@@ -73,16 +73,33 @@
 										<span class="text-sm font-semibold text-gray-900">
 											{{ getEmployeeInfoByUserID(post.user)?.employee_name || post.user }}
 										</span>
-										<span class="text-xs text-gray-500">{{ dayjs(post.post_datetime).fromNow() }}</span>
+										<span class="text-xs text-gray-500">
+											{{ dayjs(post.post_datetime).fromNow() }}
+											<span
+												v-if="!post.publish"
+												class="ml-1 rounded-full bg-yellow-100 text-yellow-700 font-medium px-2 py-0.5"
+											>
+												{{ __("Draft") }}
+											</span>
+										</span>
 									</div>
 								</div>
+								<div v-if="post.user === session.user" class="flex flex-row items-center">
+								<Button
+									v-if="!post.publish"
+									variant="subtle"
+									class="mr-1"
+									@click="publishDraft(post)"
+								>
+									{{ __("Publish") }}
+								</Button>
 								<button
-									v-if="post.user === session.user"
 									class="flex items-center justify-center h-8 w-8 rounded-full text-gray-500 hover:bg-red-50 hover:text-red-600 transition"
 									@click="confirmDeletePost(post.name)"
 								>
 									<FeatherIcon name="trash-2" class="h-4 w-4" />
 								</button>
+								</div>
 							</div>
 
 							<div class="text-sm text-gray-800" v-html="post.post_content"></div>
@@ -98,7 +115,8 @@
 									)"
 									:key="attachment.name"
 									:src="attachment.post_attach"
-									class="h-40 w-full object-cover rounded"
+									class="h-40 w-full object-cover rounded cursor-pointer"
+									@click="openImage(attachment.post_attach)"
 								/>
 								<video
 									v-for="attachment in post.ess_post_attachment.filter(
@@ -257,12 +275,33 @@
 					</div>
 				</template>
 			</Dialog>
+
+			<!-- Image popup: tap outside or the close button to dismiss -->
+			<ion-modal
+				class="image-popup"
+				:is-open="showImageModal"
+				@didDismiss="showImageModal = false"
+			>
+				<div class="relative flex items-center justify-center bg-black">
+					<button
+						class="absolute top-2 right-2 z-10 flex items-center justify-center h-8 w-8 rounded-full bg-black/60"
+						@click="showImageModal = false"
+					>
+						<FeatherIcon name="x" class="h-5 w-5 text-white" />
+					</button>
+					<img
+						:src="selectedImage.file_url"
+						:alt="selectedImage.file_name"
+						class="max-h-[80vh] w-full object-contain touch-pinch-zoom"
+					/>
+				</div>
+			</ion-modal>
 		</ion-content>
 	</ion-page>
 </template>
 
 <script setup>
-import { IonContent, IonPage } from "@ionic/vue"
+import { IonContent, IonModal, IonPage } from "@ionic/vue"
 import { useRouter } from "vue-router"
 import { createResource, Dialog, FeatherIcon, toast } from "frappe-ui"
 import { inject, onMounted, reactive, ref } from "vue"
@@ -289,6 +328,13 @@ const comments = reactive({})
 const newComment = reactive({})
 const showDeleteDialog = ref(false)
 const deleteTarget = ref(null)
+const showImageModal = ref(false)
+const selectedImage = ref({})
+
+function openImage(url) {
+	selectedImage.value = { file_url: url, file_name: attachmentName(url) }
+	showImageModal.value = true
+}
 
 function showError(error, fallback) {
 	toast({
@@ -348,6 +394,18 @@ function removePost(name) {
 			showError(error, __("Failed to delete update"))
 		},
 	}).submit({ post_id: name })
+}
+
+function publishDraft(post) {
+	createResource({
+		url: "hrms.api.updates.publish_post",
+		onSuccess() {
+			post.publish = 1
+		},
+		onError(error) {
+			showError(error, __("Failed to publish update"))
+		},
+	}).submit({ post_id: post.name })
 }
 
 function toggleLike(post) {
@@ -423,3 +481,13 @@ onMounted(() => {
 	})
 })
 </script>
+
+<style scoped>
+ion-modal.image-popup {
+	--width: 92%;
+	--height: auto;
+	--border-radius: 12px;
+	--background: transparent;
+	--box-shadow: none;
+}
+</style>
